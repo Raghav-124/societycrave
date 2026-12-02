@@ -66,6 +66,7 @@ app:
   security:
     jwt:
       issuer: ${JWT_ISSUER:http://localhost:8081}
+      audience: societycrave-identity-admin
       secret: ${JWT_SHARED_SECRET}
       cookie-name: ${JWT_COOKIE_NAME:SC_ACCESS_TOKEN}
       cookie-domain: ${JWT_COOKIE_DOMAIN:}

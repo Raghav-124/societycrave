@@ -7,6 +7,10 @@ import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -42,13 +46,21 @@ public class JwtConfiguration {
     @Bean
     JwtDecoder jwtDecoder(
         SecretKey jwtSecret,
-        @Value("${app.security.jwt.issuer}") String issuer
+        @Value("${app.security.jwt.issuer}") String issuer,
+        @Value("${app.security.jwt.audience}") String audience
     ) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecret)
             .macAlgorithm(MacAlgorithm.HS256)
             .build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+            JwtValidators.createDefaultWithIssuer(issuer), audienceValidator(audience)));
         return decoder;
+    }
+
+    private OAuth2TokenValidator<Jwt> audienceValidator(String audience) {
+        return jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
+            ? OAuth2TokenValidatorResult.success()
+            : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Required audience is missing", null));
     }
 
     @Bean

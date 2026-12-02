@@ -50,3 +50,83 @@ docs/P[0-9]*_HANDOVER.md
 # Local authentication state
 storage-state.json
 auth-state.json
+
+# Additional local credential, authentication and browser artifacts.
+**/*local-env*.sh*
+**/application-local.yml
+**/application-secrets.yml
+**/.auth/
+**/*auth-state*.json
+**/*storage-state*.json
+**/cookies.txt
+**/*.cookies
+**/*.har
+
+# Private Postman environments and saved responses; keep the sanitized collection tracked.
+postman/environments/
+postman/*environment*.json
+postman/responses/
+postman/*response*.json
+
+# Credential bundles and common private key formats.
+*.credentials
+*.credentials.*
+*.secret
+*.secrets
+*.pem.*
+*.key.*
+*.p12.*
+*.pfx.*
+*.pfx
+*.keystore
+*.ppk
+*.crt
+*.cer
+*.der
+id_rsa
+id_ed25519
+id_ecdsa
+id_dsa
+id_rsa.*
+id_ed25519.*
+id_ecdsa.*
+id_dsa.*
+
+# Additional database dump, backup and MySQL recovery artifacts.
+*.sql.bak
+*.sql.backup
+*.sql.old
+*_backup.sql
+*_dump.sql
+**/database_backups/
+**/db-backups/
+**/ibdata*
+**/ib_logfile*
+**/undo_*
+**/#innodb_redo/
+**/#innodb_temp/
+**/aria_log.*
+**/tc.log
+**/*.ibd
+**/auto.cnf
+
+# Test outputs, logs and local Git bundle backups.
+logs/
+**/logs/
+*.log.*
+*.tmp
+*.temp
+*.swp
+**/allure-results/
+**/surefire-reports/
+**/failsafe-reports/
+*.bundle
+
+# Private assistant configuration and audit/completion reports.
+.codex/
+AGENTS.local.md
+**/AGENTS.local.md
+.agents/local/
+**/.agents/local/
+SocietyCrave_*_Security_Audit_Report.pdf
+SocietyCrave_Final_Video_Completion_Report.pdf
