@@ -1,0 +1,81 @@
+spring:
+  application:
+    name: societycrave-identity
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+  # Bounded OSM waits prevent provider outages from holding request threads indefinitely.
+  http:
+    client:
+      connect-timeout: 3s
+      read-timeout: 8s
+  datasource:
+    url: ${IDENTITY_DB_URL:jdbc:postgresql://localhost:5432/societycrave_identity}
+    username: ${IDENTITY_DB_USERNAME:societycrave_identity_app}
+    password: ${IDENTITY_DB_PASSWORD}
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    clean-disabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:}
+            client-secret: ${GOOGLE_CLIENT_SECRET:}
+            redirect-uri: "${GOOGLE_REDIRECT_URI:http://localhost:4200/login/oauth2/code/google}"
+            scope:
+              - openid
+              - profile
+              - email
+
+server:
+  port: ${IDENTITY_PORT:${PORT:8081}}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: SC_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+
+app:
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+  oauth:
+    success-redirect: ${OAUTH_SUCCESS_REDIRECT:http://localhost:4200/auth/callback}
+    failure-redirect: ${OAUTH_FAILURE_REDIRECT:http://localhost:4200/auth/callback}
+  admin-auth:
+    cookie-name: ${ADMIN_COOKIE_NAME:SC_ADMIN_TOKEN}
+    ttl: ${ADMIN_SESSION_TTL:PT8H}
+    bcrypt-strength: ${ADMIN_BCRYPT_STRENGTH:12}
+    bootstrap-enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
+    bootstrap-username: ${SUPER_ADMIN_USERNAME:}
+    bootstrap-password: ${SUPER_ADMIN_PASSWORD:}
+  dev-test-auth:
+    enabled: ${SC_DEV_TEST_AUTH_ENABLED:false}
+  internal:
+    marketplace-username: ${MARKETPLACE_SERVICE_USERNAME}
+    marketplace-password: ${MARKETPLACE_SERVICE_PASSWORD}
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:http://localhost:8081}
+      secret: ${JWT_SHARED_SECRET}
+      cookie-name: ${JWT_COOKIE_NAME:SC_ACCESS_TOKEN}
+      cookie-domain: ${JWT_COOKIE_DOMAIN:}
+      ttl: ${JWT_TTL:8h}
+  openstreetmap:
+    enabled: ${OPENSTREETMAP_ENABLED:true}
+    base-url: ${OPENSTREETMAP_BASE_URL:https://nominatim.openstreetmap.org}
+    overpass-url: ${OPENSTREETMAP_OVERPASS_URL:https://overpass-api.de}
+    user-agent: ${OPENSTREETMAP_USER_AGENT:SocietyCrave/1.0 (local development)}
+
+logging:
+  level:
+    com.oursociety: INFO

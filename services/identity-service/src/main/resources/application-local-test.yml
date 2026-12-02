@@ -1,0 +1,9 @@
+server:
+  # Prevent a LAN client from reaching the opt-in test authentication endpoint directly.
+  address: 127.0.0.1
+  # Do not let forwarded headers rewrite the peer address used by the loopback guard.
+  forward-headers-strategy: none
+
+app:
+  dev-test-auth:
+    enabled: ${SC_DEV_TEST_AUTH_ENABLED:false}

@@ -1,0 +1,15 @@
+[
+  {
+    "osm_type": "node",
+    "osm_id": 4781175342,
+    "lat": "23.1786432",
+    "lon": "77.4421934",
+    "category": "tourism",
+    "type": "apartment",
+    "addresstype": "tourism",
+    "name": "Paras Emperor ",
+    "display_name": "Paras Emperor , rohit nagar road, Hoshangabad Road, Bhopal, Madhya Pradesh, 462001, India",
+    "extratags": { "tourism": "apartment" },
+    "address": { "road": "rohit nagar road", "city": "Bhopal", "state": "Madhya Pradesh", "postcode": "462001" }
+  }
+]

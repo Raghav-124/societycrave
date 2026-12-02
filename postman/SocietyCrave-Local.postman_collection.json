@@ -1,0 +1,1479 @@
+{
+  "info": {
+    "name": "SocietyCrave local API smoke checks",
+    "description": "Uses the Angular same-origin development proxy. Includes DEV-41 local-only customer flow and the separate P6.3 administrator flow. Import into a private local Postman workspace. The collection contains empty credential placeholders only; never export populated cookies, CSRF values or passwords, and never use this collection against a public deployment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4200"
+    },
+    {
+      "key": "identity",
+      "value": "RESIDENT"
+    },
+    {
+      "key": "societyId",
+      "value": ""
+    },
+    {
+      "key": "listingId",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "xsrfToken",
+      "value": ""
+    },
+    {
+      "key": "chefId",
+      "value": ""
+    },
+    {
+      "key": "superAdminUsername",
+      "value": ""
+    },
+    {
+      "key": "superAdminPassword",
+      "value": ""
+    },
+    {
+      "key": "marketAdminUsername",
+      "value": ""
+    },
+    {
+      "key": "marketTemporaryPassword",
+      "value": ""
+    },
+    {
+      "key": "marketNewPassword",
+      "value": ""
+    },
+    {
+      "key": "adminSearchQuery",
+      "value": "sample-query"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Initialize Identity CSRF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CSRF endpoint responds successfully', function () { pm.response.to.have.status(200); });",
+              "const token = pm.cookies.get('SC-XSRF-TOKEN');",
+              "pm.test('Raw CSRF cookie is available for the next request', function () { pm.expect(token).to.be.a('string').and.not.empty; });",
+              "if (token) pm.collectionVariables.set('xsrfToken', token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Local test login (local-test profile only)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identity\": \"{{identity}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/dev/test-auth/login"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('DEV41 login uses the existing session flow', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Refresh CSRF after login",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CSRF endpoint responds successfully', function () { pm.response.to.have.status(200); });",
+              "const token = pm.cookies.get('SC-XSRF-TOKEN');",
+              "pm.test('Raw CSRF cookie is available for the next request', function () { pm.expect(token).to.be.a('string').and.not.empty; });",
+              "if (token) pm.collectionVariables.set('xsrfToken', token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Current authenticated user",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Current user is authenticated', function () { pm.response.to.have.status(200); });",
+              "pm.test('Test identity has resident role only', function () { pm.expect(pm.response.json().role).to.eql('RESIDENT'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. My society memberships",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/memberships/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Membership endpoint returns a collection', function () { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });",
+              "const rows = pm.response.json();",
+              "if (rows.length && rows[0].societyId) pm.collectionVariables.set('societyId', rows.find(row => row.status === 'ACTIVE').societyId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Discover current-society listings (also initializes Marketplace CSRF)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/marketplace/listings/discover?societyId={{societyId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Society marketplace discovery is authorized', function () { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });",
+              "const token = pm.cookies.get('SC-XSRF-TOKEN');",
+              "if (token) pm.collectionVariables.set('xsrfToken', token);",
+              "const rows = pm.response.json();",
+              "if (rows.length && rows[0].id) pm.collectionVariables.set('listingId', rows[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. My chef listings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/marketplace/listings/mine"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const expected = pm.variables.get('identity') === 'CHEF' ? 200 : 403;",
+              "pm.test('Chef listing access follows authenticated identity capability', function () { pm.response.to.have.status(expected); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Place one cash-on-pickup order (resident only; set IDs after confirming the listing)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"listingId\": \"{{listingId}}\",\n  \"quantity\": 1,\n  \"societyId\": \"{{societyId}}\",\n  \"paymentMethod\": \"CASH_ON_PICKUP\",\n  \"selectedOptionIds\": [],\n  \"specialInstructions\": \"\",\n  \"cancellationPolicyAcknowledged\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/marketplace/orders"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const order = pm.response.json();",
+              "  if (order.id) pm.collectionVariables.set('orderId', order.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. My orders",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/marketplace/orders/mine"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Order history is limited to the authenticated account', function () { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Cancellation preview",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/marketplace/orders/{{orderId}}/cancellation-preview"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cancellation preview is available to the resident', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const quote = pm.response.json();",
+              "  pm.collectionVariables.set('quotedChargePaise', String(quote.chargePaise));",
+              "  pm.collectionVariables.set('quotedOrderUpdatedAt', quote.quotedOrderUpdatedAt);",
+              "  pm.test('Quote has non-negative paise amounts', () => pm.expect(quote.chargePaise).to.be.at.least(0));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Reject stale cancellation quote (negative check)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quotedChargePaise\": 0,\n  \"quotedOrderUpdatedAt\": \"2000-01-01T00:00:00Z\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/marketplace/orders/{{orderId}}/cancel"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Stale quote is rejected', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Confirm cancellation using current quote",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quotedChargePaise\": {{quotedChargePaise}},\n  \"quotedOrderUpdatedAt\": \"{{quotedOrderUpdatedAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/marketplace/orders/{{orderId}}/cancel"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cancellation confirmation succeeds for an eligible order', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Order is cancelled', () => pm.expect(pm.response.json().status).to.eql('CANCELLED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P7.4.1 Resident cannot access Identity administration",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/identity/overview",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "identity",
+            "overview"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Regular customer session is denied administrative access', function () { pm.expect([401,403]).to.include(pm.response.code); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P7.4.1 Resident cannot access Marketplace administration",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/marketplace/overview",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "marketplace",
+            "overview"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Regular customer session is denied administrative access', function () { pm.expect([401,403]).to.include(pm.response.code); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refresh Identity CSRF before logout",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/csrf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Fresh Identity CSRF token available before logout', function () { pm.response.to.have.status(200); pm.expect(pm.cookies.get('SC-XSRF-TOKEN')).to.be.a('string').and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logout invalidates the authenticated session', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Chef and listing photos (select a local file; authenticated chef only)",
+      "item": [
+        {
+          "name": "Upload kitchen photo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/marketplace/chefs/me/photo",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove kitchen photo",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/marketplace/chefs/me/photo"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload food photo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/marketplace/listings/{{listingId}}/photo",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove food photo",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{xsrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/marketplace/listings/{{listingId}}/photo"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read kitchen photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/marketplace/chefs/{{chefId}}/photo"
+          },
+          "response": []
+        },
+        {
+          "name": "Read food photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/marketplace/listings/{{listingId}}/photo"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin login (Super Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{superAdminUsername}}\",\n  \"password\": \"{{superAdminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Initialize Identity CSRF first. Postman stores the HttpOnly cookie in its private cookie jar."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is ADMIN', () => pm.expect(pm.response.json().role).to.eql('ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin current profile",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/auth/me"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is ADMIN', () => pm.expect(pm.response.json().role).to.eql('ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Marketplace Admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/accounts",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{marketAdminUsername}}\",\n  \"temporaryPassword\": \"{{marketTemporaryPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Super Admin only. Temporary password is not returned."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is MARKETPLACE_ADMIN', () => pm.expect(pm.response.json().role).to.eql('MARKETPLACE_ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List administrative accounts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/accounts"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Account lifecycle audit",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/accounts/audit"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reset Marketplace Admin password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/accounts/{{marketAdminUsername}}/password-reset",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"temporaryPassword\": \"{{marketTemporaryPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Revokes old sessions and requires a password change at next login."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is MARKETPLACE_ADMIN', () => pm.expect(pm.response.json().role).to.eql('MARKETPLACE_ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Super Admin authorized Marketplace request",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/marketplace/listings?page=0&size=10"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/auth/logout",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Revokes the admin session ID and clears only SC_ADMIN_TOKEN."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin login (temporary password)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{marketAdminUsername}}\",\n  \"password\": \"{{marketTemporaryPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is MARKETPLACE_ADMIN', () => pm.expect(pm.response.json().role).to.eql('MARKETPLACE_ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Change temporary Marketplace Admin password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/auth/password",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"{{marketTemporaryPassword}}\",\n  \"newPassword\": \"{{marketNewPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is MARKETPLACE_ADMIN', () => pm.expect(pm.response.json().role).to.eql('MARKETPLACE_ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin authorized request",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/marketplace/listings?page=0&size=10"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin restricted Identity users (negative)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/identity/users?page=0&size=10",
+        "description": "Confirms Marketplace Admin cannot access Identity-owned user records."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin restricted account management (negative)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/accounts"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/auth/logout",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Super Admin re-login for account status changes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{superAdminUsername}}\",\n  \"password\": \"{{superAdminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is ADMIN', () => pm.expect(pm.response.json().role).to.eql('ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deactivate Marketplace Admin",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/accounts/{{marketAdminUsername}}/activation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"active\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is MARKETPLACE_ADMIN', () => pm.expect(pm.response.json().role).to.eql('MARKETPLACE_ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reactivate Marketplace Admin",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/accounts/{{marketAdminUsername}}/activation",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Role is MARKETPLACE_ADMIN', () => pm.expect(pm.response.json().role).to.eql('MARKETPLACE_ADMIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Final Admin logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-XSRF-TOKEN",
+            "value": "{{xsrfToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/auth/logout",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn('{{baseUrl}}');",
+              "pm.cookies.jar().get(base, 'SC-XSRF-TOKEN', (err, token) => { if (!err && token) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token }); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Super Admin identity overview",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/identity/overview",
+        "description": "Super Admin only. Optional parameters: from=YYYY-MM-DD&to=YYYY-MM-DD, or allTime=true. Dates use UTC calendar days."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Response is a JSON object', () => pm.expect(pm.response.json()).to.be.an('object'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Super Admin identity global search",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/identity/search?q={{adminSearchQuery}}",
+        "description": "Super Admin only. Query length is 2\u2013100 characters; results are bounded and Identity-owned."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Response is a bounded result array', () => pm.expect(pm.response.json()).to.be.an('array').and.to.have.length.at.most(30));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin marketplace overview",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/marketplace/overview",
+        "description": "Super Admin or Marketplace Admin. Marketplace-owned aggregates only; period parameters use UTC."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Response is a JSON object', () => pm.expect(pm.response.json()).to.be.an('object'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin marketplace global search",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/marketplace/search?q={{adminSearchQuery}}",
+        "description": "Super Admin or Marketplace Admin. Query length is 2\u2013100 characters; results are bounded to Marketplace resources."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.test('Response is a bounded result array', () => pm.expect(pm.response.json()).to.be.an('array').and.to.have.length.at.most(30));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marketplace Admin restricted Identity search (negative)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/identity/search?q={{adminSearchQuery}}",
+        "description": "Run while logged in as Marketplace Admin; confirms that identity-owned search remains Super Admin only."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

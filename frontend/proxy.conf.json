@@ -1,11 +1,29 @@
 {
+  "/api/admin/marketplace": {
+    "target": "http://localhost:8082",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/api/marketplace": {
+    "target": "http://localhost:8082",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/api/marketplace": "/api"
+    }
+  },
   "/api": {
-    "target": "http://localhost:8080",
+    "target": "http://127.0.0.1:8081",
     "secure": false,
     "changeOrigin": true
   },
   "/oauth2": {
-    "target": "http://localhost:8080",
+    "target": "http://127.0.0.1:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/login/oauth2": {
+    "target": "http://127.0.0.1:8081",
     "secure": false,
     "changeOrigin": true
   }

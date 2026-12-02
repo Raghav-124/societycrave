@@ -22,3 +22,31 @@ backend/target/
 coverage/
 .tmp/
 .cache/
+
+# Keep local browser reports and authenticated browser state out of Git.
+playwright-report/
+test-results/
+**/playwright/.auth/
+
+# Local credentials and private keys
+societycrave-local-env.sh*
+*.pem
+*.key
+*.p12
+*.jks
+
+# Database backups and recovery files
+*.dump
+*.sql.gz
+backups/
+database_backups/
+mysql-data/
+mysql-recovery*/
+
+# Internal development reports
+docs/P[0-9]*_REPORT.md
+docs/P[0-9]*_HANDOVER.md
+
+# Local authentication state
+storage-state.json
+auth-state.json

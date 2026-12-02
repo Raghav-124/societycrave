@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: societycrave-marketplace
+  ai:
+    model:
+      chat: ${SPRING_AI_MODEL_CHAT:google-genai}
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          options:
+            model: ${GEMINI_MODEL:gemini-3.1-flash-lite}
+            temperature: 0.2
+            max-output-tokens: 768
+    retry:
+      max-attempts: 1
+  datasource:
+    url: ${MARKETPLACE_DB_URL:jdbc:mysql://localhost:3306/societycrave_marketplace?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${MARKETPLACE_DB_USERNAME:societycrave_marketplace_app}
+    password: ${MARKETPLACE_DB_PASSWORD}
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    clean-disabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key-value: ${JWT_SHARED_SECRET}
+
+server:
+  port: ${MARKETPLACE_PORT:${PORT:8082}}
+  forward-headers-strategy: framework
+  tomcat:
+    max-http-form-post-size: 2304KB
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2304KB
+    session:
+      cookie:
+        secure: ${COOKIE_SECURE:false}
+
+app:
+  ai:
+    enabled: ${GEMINI_ENABLED:false}
+    request-timeout: ${GEMINI_REQUEST_TIMEOUT:12s}
+    per-user-per-minute: ${GEMINI_PER_USER_PER_MINUTE:4}
+    global-per-minute: ${GEMINI_GLOBAL_PER_MINUTE:20}
+    cooldown: ${GEMINI_FAILURE_COOLDOWN:PT30S}
+    recommendations-enabled: ${GEMINI_RECOMMENDATIONS_ENABLED:true}
+    search-enabled: ${GEMINI_SEARCH_ENABLED:true}
+    descriptions-enabled: ${GEMINI_DESCRIPTIONS_ENABLED:true}
+    chef-advice-enabled: ${GEMINI_CHEF_ADVICE_ENABLED:true}
+    chat-enabled: ${GEMINI_CHAT_ENABLED:true}
+    complaint-summaries-enabled: ${GEMINI_COMPLAINT_SUMMARIES_ENABLED:true}
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+  identity-service-url: ${IDENTITY_BASE_URL:${IDENTITY_SERVICE_URL:http://localhost:8081}}
+  internal:
+    username: ${MARKETPLACE_SERVICE_USERNAME}
+    password: ${MARKETPLACE_SERVICE_PASSWORD}
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:http://localhost:8081}
+      audience: ${JWT_AUDIENCE:societycrave-marketplace}
+      cookie-name: ${JWT_COOKIE_NAME:SC_ACCESS_TOKEN}
+  admin-auth:
+    cookie-name: ${ADMIN_COOKIE_NAME:SC_ADMIN_TOKEN}
+  razorpay:
+    enabled: ${RAZORPAY_ENABLED:true}
+    test-mode: ${RAZORPAY_TEST_MODE:true}
+    base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com}
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  payment:
+    pending-timeout: ${PAYMENT_PENDING_TIMEOUT:PT30M}
+    expiry-scan-interval-ms: ${PAYMENT_EXPIRY_SCAN_INTERVAL_MS:60000}
+  cancellation:
+    version: ${ORDER_CANCELLATION_POLICY_VERSION:v1}
+    free-window-minutes: ${ORDER_CANCELLATION_FREE_WINDOW_MINUTES:5}
+    after-window-percent: ${ORDER_CANCELLATION_AFTER_WINDOW_PERCENT:25}
+    ready-percent: ${ORDER_CANCELLATION_READY_PERCENT:80}
+
+logging:
+  level:
+    com.oursociety: INFO

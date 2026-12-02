@@ -1,50 +1,42 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AuthService } from '../services/auth.service';
 import { HomePage } from './home.page';
 
-describe('HomePage authentication header', () => {
+describe('HomePage public website', () => {
   let fixture: ComponentFixture<HomePage>;
-  let http: HttpTestingController;
-  let auth: AuthService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HomePage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
+      providers: [provideRouter([])]
     }).compileComponents();
 
     fixture = TestBed.createComponent(HomePage);
-    http = TestBed.inject(HttpTestingController);
-    auth = TestBed.inject(AuthService);
+    fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
-
-  it('shows loading, then replaces Log in with the authenticated account', () => {
-    auth.loadCurrentUser().subscribe();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('Log in');
-
-    http.expectOne('/api/auth/me').flush({
-      id: '1',
-      email: 'person@example.com',
-      displayName: 'Person',
-      onboardingStatus: 'ONBOARDING_REQUIRED'
-    });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('Person');
-    expect(fixture.nativeElement.textContent).not.toContain('Log in');
+  it('provides real public navigation and customer sign-in links', () => {
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Home');
+    expect(text).toContain('About us');
+    expect(text).toContain('How it works');
+    expect(text).toContain('Contact us');
+    expect(text).toContain('Log in');
+    expect(text).toContain('Sign up');
+    expect(text).toContain('Homemade food. Local chefs. Connected communities.');
+    expect(fixture.nativeElement.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();
   });
 
-  it('shows Log in after an unauthenticated session response', () => {
-    auth.loadCurrentUser().subscribe({ error: () => undefined });
-    http.expectOne('/api/auth/me').flush(null, { status: 401, statusText: 'Unauthorized' });
-    fixture.detectChanges();
+  it('explains society pickup and includes the shared public footer', () => {
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('collect within your society');
+    expect(text).toContain('Browse FAQs');
+    expect(fixture.nativeElement.querySelector('app-public-site-footer')).not.toBeNull();
+  });
 
-    expect(fixture.nativeElement.textContent).toContain('Log in');
+  it('groups support actions so they can stack without colliding on mobile', () => {
+    const actions = fixture.nativeElement.querySelector('.support-actions');
+    expect(actions?.querySelector('a[href="/faqs"]')?.textContent).toContain('Browse FAQs');
+    expect(actions?.querySelector('a[href="/contact"]')?.textContent).toContain('Contact and support');
   });
 });
