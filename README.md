@@ -6,6 +6,12 @@ A full-stack homemade food marketplace connecting residents and home chefs withi
 
 ![Java](https://img.shields.io/badge/Java-17-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-Backend-6DB33F) ![Angular](https://img.shields.io/badge/Angular-Frontend-DD0031) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1) ![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1) ![Spring AI](https://img.shields.io/badge/Spring%20AI-Integration-6DB33F)
 
+## 🎥 Project Demonstration
+
+Watch the working demonstration of the SocietyCrave application.
+
+[▶ Watch SocietyCrave Demonstration](demonstration/SocietyCrave%20Demonstration.mp4)
+
 ## Table of Contents
 
 - [Overview](#overview)
@@ -25,7 +31,6 @@ A full-stack homemade food marketplace connecting residents and home chefs withi
 - [AI Integration](#ai-integration)
 - [Testing](#testing)
 - [Deployment](#deployment)
-- [Project Demonstration](#project-demonstration)
 - [Project Documentation](#project-documentation)
 - [Limitations](#limitations)
 - [Future Enhancements](#future-enhancements)
@@ -507,11 +512,6 @@ A local ngrok demonstration depends on the host computer, databases, application
 
 <!-- Assigned but not yet verified live URL: https://clock-entree-keenness.ngrok-free.dev . Publish a clickable live link only after secure public access and authentication checks pass. -->
 
-## Project Demonstration
-
-The demonstration is intended to show actual resident and chef workflows and available administrative functionality, including food discovery, ordering, inventory management, order tracking and AI assistance.
-
-<!-- Insert the final verified demonstration video link. Describe only workflows actually shown. -->
 
 ## Project Documentation
 
